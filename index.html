@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manifeste — Générateur de contacts PerfectCX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg: #0B1F1C;
+    --surface: #12302B;
+    --surface-2: #0F2723;
+    --line: #1E3F38;
+    --green: #25D366;
+    --green-dim: #1B9E4E;
+    --amber: #FFB238;
+    --red: #FF6B6B;
+    --text: #EAF3EF;
+    --muted: #8FA79E;
+    --mono: 'IBM Plex Mono', monospace;
+    --sora: 'Sora', sans-serif;
+    --inter: 'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 100% -10%, rgba(37,211,102,0.10), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--inter);
+    min-height:100vh;
+    padding:32px 20px 120px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  header.top{
+    display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+    margin-bottom:28px; flex-wrap:wrap;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px;
+  }
+  .brand-eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--green); margin:0 0 8px;
+  }
+  h1{
+    font-family:var(--sora); font-weight:700; font-size:clamp(22px,3.4vw,32px);
+    margin:0; letter-spacing:-0.01em;
+  }
+  .sub{color:var(--muted); font-size:14px; margin-top:6px; max-width:520px;}
+  .stat-strip{
+    display:flex; gap:22px; font-family:var(--mono);
+  }
+  .stat{text-align:right;}
+  .stat .n{font-size:24px; font-weight:600; color:var(--green); display:block; line-height:1;}
+  .stat .l{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em;}
+
+  .grid{display:grid; grid-template-columns: 1.05fr 1.35fr; gap:22px;}
+  @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px;
+  }
+  .card h2{
+    font-family:var(--sora); font-size:15px; margin:0 0 4px; font-weight:600;
+  }
+  .card .hint{color:var(--muted); font-size:12.5px; margin:0 0 16px; line-height:1.5;}
+
+  label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-family:var(--mono); text-transform:uppercase; letter-spacing:.06em;}
+  input[type=text], textarea{
+    width:100%; background:var(--surface-2); border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:11px 12px; font-family:var(--mono); font-size:14px;
+    resize:vertical;
+  }
+  input[type=text]:focus, textarea:focus{
+    outline:none; border-color:var(--green); box-shadow:0 0 0 3px rgba(37,211,102,.15);
+  }
+  textarea{min-height:150px; line-height:1.6;}
+  .field{margin-bottom:16px;}
+  .field-row{display:flex; gap:12px;}
+  .field-row .field{flex:1;}
+
+  button{
+    font-family:var(--sora); font-weight:600; font-size:13.5px; border:none; cursor:pointer;
+    border-radius:9px; padding:12px 18px; transition:transform .08s ease, filter .15s ease;
+  }
+  button:active{transform:scale(0.97);}
+  .btn-primary{background:var(--green); color:#062615;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-primary:disabled{background:#2b4640; color:#5c746e; cursor:not-allowed;}
+  .btn-ghost{background:transparent; color:var(--muted); border:1px solid var(--line);}
+  .btn-ghost:hover{color:var(--text); border-color:var(--muted);}
+  .btn-danger-ghost{background:transparent; color:var(--red); border:1px solid rgba(255,107,107,.35); padding:6px 10px; font-size:12px;}
+
+  /* manifest list */
+  .manifest{
+    max-height:560px; overflow-y:auto; padding-right:4px;
+  }
+  .manifest::-webkit-scrollbar{width:8px;}
+  .manifest::-webkit-scrollbar-thumb{background:var(--line); border-radius:8px;}
+
+  .batch{
+    border:1px solid var(--line); border-radius:10px; margin-bottom:12px; overflow:hidden;
+    background:var(--surface-2);
+  }
+  .batch-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px; cursor:pointer;
+  }
+  .batch-head .code{
+    font-family:var(--mono); font-weight:600; font-size:14px; color:var(--text);
+  }
+  .batch-head .counts{
+    display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:12px;
+  }
+  .pill{padding:2px 8px; border-radius:999px; font-size:11px;}
+  .pill.ok{background:rgba(37,211,102,.15); color:var(--green);}
+  .pill.bad{background:rgba(255,107,107,.15); color:var(--red);}
+  .batch-body{border-top:1px solid var(--line); padding:10px 14px; display:none;}
+  .batch-body.open{display:block;}
+  .chip-row{
+    display:flex; justify-content:space-between; font-family:var(--mono); font-size:12.5px;
+    padding:5px 0; border-bottom:1px dashed rgba(255,255,255,.05);
+  }
+  .chip-row:last-child{border-bottom:none;}
+  .chip-row .name{color:var(--green);}
+  .chip-row.invalid .name{color:var(--red);}
+  .chip-row .raw{color:var(--muted);}
+
+  .empty{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:60px 20px; color:var(--muted); text-align:center; gap:8px;
+  }
+  .empty .big{font-family:var(--mono); font-size:34px; color:var(--line);}
+
+  .actionbar{
+    position:fixed; left:0; right:0; bottom:0;
+    background:rgba(11,31,28,.92); backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);
+    padding:14px 20px; display:flex; justify-content:center;
+  }
+  .actionbar-inner{
+    max-width:1080px; width:100%; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  }
+  .actionbar .summary{font-family:var(--mono); font-size:12.5px; color:var(--muted);}
+  .actionbar .summary b{color:var(--text);}
+  .filename-field{display:flex; align-items:center; gap:10px;}
+  .filename-field input{width:220px;}
+
+  .toast{
+    position:fixed; top:20px; right:20px; background:var(--surface); border:1px solid var(--green);
+    color:var(--text); padding:12px 16px; border-radius:10px; font-size:13px; font-family:var(--inter);
+    box-shadow:0 8px 24px rgba(0,0,0,.4); opacity:0; transform:translateY(-8px); transition:all .25s ease;
+    pointer-events:none; z-index:50;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+
+  .preview-wrap{max-height:380px; overflow-y:auto; border:1px solid var(--line); border-radius:10px;}
+  .preview-wrap::-webkit-scrollbar{width:8px;}
+  .preview-wrap::-webkit-scrollbar-thumb{background:var(--line); border-radius:8px;}
+  table.preview-table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px;}
+  table.preview-table thead th{
+    position:sticky; top:0; background:var(--surface-2); color:var(--muted);
+    text-align:left; padding:9px 12px; font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    border-bottom:1px solid var(--line); z-index:1;
+  }
+  table.preview-table tbody td{
+    padding:7px 12px; border-bottom:1px dashed rgba(255,255,255,.05); color:var(--text);
+  }
+  table.preview-table tbody tr:hover{background:rgba(37,211,102,.05);}
+  table.preview-table td.col-num{color:var(--muted); width:1%; white-space:nowrap;}
+  table.preview-table td.col-name{color:var(--green);}
+
+  .dropzone{
+    border:1.5px dashed var(--line); border-radius:10px; padding:18px 14px;
+    display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px;
+    cursor:pointer; background:var(--surface-2); transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone:hover{border-color:var(--muted);}
+  .dropzone.drag{border-color:var(--green); background:rgba(37,211,102,.06);}
+  .dropzone .dz-icon{font-size:20px; color:var(--green);}
+  .dropzone .dz-text{font-size:13px; color:var(--text);}
+  .dropzone .dz-text u{color:var(--green); text-decoration:none; border-bottom:1px dashed var(--green);}
+  .dropzone .dz-sub{font-size:11px; color:var(--muted); font-family:var(--mono);}
+  .dz-status{font-size:12px; font-family:var(--mono); color:var(--muted); margin-top:6px; min-height:14px;}
+  .dz-status.error{color:var(--red);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="brand-eyebrow">EcolePay · Campagnes WhatsApp</p>
+      <h1>Générateur de contacts PerfectCX</h1>
+      <p class="sub">Colle les numéros du dashboard école, l'outil construit le fichier IMPORT-CONTACTS-PCX prêt à charger — pour une ou plusieurs écoles à la fois.</p>
+    </div>
+    <div class="stat-strip">
+      <div class="stat"><span class="n" id="statEcoles">0</span><span class="l">écoles</span></div>
+      <div class="stat"><span class="n" id="statContacts">0</span><span class="l">contacts prêts</span></div>
+      <div class="stat"><span class="n" id="statInvalid">0</span><span class="l">à corriger</span></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Ajouter une école</h2>
+      <p class="hint">Numéros à 10 chiffres, un par ligne (ou séparés par des virgules/espaces) — copiés tels quels depuis le dashboard, sans +225.</p>
+
+      <div class="field">
+        <label for="ecoleCode">Code école</label>
+        <input type="text" id="ecoleCode" placeholder="ex : NDIB01" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label>Importer depuis un fichier (optionnel)</label>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+          <span class="dz-icon">⇪</span>
+          <span class="dz-text">Glisse l'export du dashboard ici, ou <u>clique pour choisir un fichier</u></span>
+          <span class="dz-sub">Colonnes détectées automatiquement : Tél. parent, Tél. parent 2</span>
+        </div>
+        <div class="dz-status" id="dzStatus"></div>
+      </div>
+
+      <div class="field">
+        <label for="numbersInput">Numéros des parents</label>
+        <textarea id="numbersInput" placeholder="0707511472&#10;0707139297&#10;0546970698&#10;..."></textarea>
+      </div>
+
+      <button class="btn-primary" id="addBatchBtn" style="width:100%;">Ajouter à la liste</button>
+    </div>
+
+    <div class="card">
+      <h2>Manifeste de campagne</h2>
+      <p class="hint">Chaque bloc correspond à une école. Clique pour vérifier le détail avant export.</p>
+      <div class="manifest" id="manifest">
+        <div class="empty" id="emptyState">
+          <span class="big">···</span>
+          <span>Aucune école ajoutée pour l'instant.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="previewCard" style="margin-top:22px;">
+    <h2>Aperçu avant export</h2>
+    <p class="hint">Exactement ce qui sera écrit dans le fichier .xlsx, dans l'ordre d'export — vérifie avant de télécharger.</p>
+    <div class="preview-wrap">
+      <table class="preview-table" id="previewTable">
+        <thead>
+          <tr><th>#</th><th>id</th><th>name</th><th>phone_number</th><th>ecole</th></tr>
+        </thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+      <div class="empty" id="previewEmpty" style="padding:36px 20px;">
+        <span class="big">···</span>
+        <span>Rien à prévisualiser pour l'instant.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar">
+  <div class="actionbar-inner">
+    <div class="summary" id="actionSummary"><b>0</b> contact(s) valide(s) prêt(s) pour l'export</div>
+    <div class="filename-field">
+      <input type="text" id="filenameInput" value="IMPORT-CONTACTS-PCX" />
+      <button class="btn-ghost" id="clearAllBtn">Tout effacer</button>
+      <button class="btn-primary" id="downloadBtn" disabled>Télécharger le .xlsx</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const HEADERS = ["id","name","email","identifier","phone_number","ip_address","ecole","custom_attribute_1","custom_attribute_2"];
+
+let batches = []; // {ecole, entries:[{raw, cleaned, valid}], open}
+
+function cleanNumber(raw){
+  let d = raw.replace(/[^\d]/g,'');
+  // strip a leading 225 country code if pasted by mistake
+  if(d.length === 13 && d.startsWith('225')) d = d.slice(3);
+  if(d.length === 12 && d.startsWith('225')) d = '0' + d.slice(3); // edge case without leading 0 kept
+  return d;
+}
+
+function isValid(cleaned){
+  return /^\d{10}$/.test(cleaned);
+}
+
+// Splits raw pasted text into individual entries. Handles three real-world cases:
+// 1) one number per line
+// 2) numbers separated by commas/semicolons/spaces
+// 3) numbers pasted as one long unbroken digit blob (dashboard copy/paste) —
+//    any digit-only token whose length is a multiple of 10 is chopped into 10-digit chunks.
+function parseInput(text){
+  const tokens = text.split(/[\n,;]+|\s+/).map(s=>s.trim()).filter(s=>s.length>0);
+  const entries = [];
+  tokens.forEach(tok=>{
+    const digitsOnly = tok.replace(/[^\d]/g,'');
+    if(digitsOnly.length > 10 && digitsOnly.length % 10 === 0){
+      for(let i=0; i<digitsOnly.length; i+=10){
+        entries.push(digitsOnly.slice(i, i+10));
+      }
+    } else {
+      entries.push(tok);
+    }
+  });
+  return entries;
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+function normalizeHeader(s){
+  return String(s)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'') // strip accents
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g,' ')
+    .trim();
+}
+
+function dzStatus(msg, isError){
+  const el = document.getElementById('dzStatus');
+  el.textContent = msg;
+  el.classList.toggle('error', !!isError);
+}
+
+function handleFile(file){
+  const reader = new FileReader();
+  reader.onload = (evt)=>{
+    try{
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, { type:'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:'', raw:false });
+
+      // Locate the header row: the first row (within the first 15) containing
+      // at least one cell whose normalized text has both "tel" and "parent" —
+      // matches "Tél. parent", "Tél. parent 2", "Téléphone Parent 2", etc.
+      let headerRowIdx = -1;
+      let phoneCols = [];
+      for(let r=0; r<Math.min(rows.length, 15); r++){
+        const cols = [];
+        (rows[r]||[]).forEach((cell, c)=>{
+          const norm = normalizeHeader(cell);
+          if(norm.includes('tel') && norm.includes('parent')) cols.push(c);
+        });
+        if(cols.length>0){ headerRowIdx = r; phoneCols = cols; break; }
+      }
+
+      if(headerRowIdx === -1){
+        dzStatus(`Aucune colonne "Tél. parent" trouvée dans ${file.name}.`, true);
+        return;
+      }
+
+      const extracted = [];
+      let invalidCount = 0;
+      for(let r=headerRowIdx+1; r<rows.length; r++){
+        const row = rows[r] || [];
+        phoneCols.forEach(c=>{
+          const raw = row[c];
+          if(raw===undefined || raw===null) return;
+          const str = String(raw).trim();
+          if(str==='' || str==='—' || str==='-' || /^n\.?\/?a$/i.test(str)) return;
+          const cleaned = str.replace(/[^\d]/g,'');
+          if(isValid(cleaned)) extracted.push(cleaned);
+          else if(cleaned.length>0) invalidCount++;
+        });
+      }
+
+      // de-duplicate while preserving order (same parent can appear for several children)
+      const seen = new Set();
+      const deduped = [];
+      let dupCount = 0;
+      extracted.forEach(n=>{
+        if(seen.has(n)){ dupCount++; return; }
+        seen.add(n); deduped.push(n);
+      });
+
+      const textarea = document.getElementById('numbersInput');
+      const existing = textarea.value.trim();
+      textarea.value = existing ? existing + '\n' + deduped.join('\n') : deduped.join('\n');
+
+      let msg = `${deduped.length} numéro(s) extrait(s) de ${file.name}`;
+      const notes = [];
+      if(dupCount>0) notes.push(`${dupCount} doublon(s) ignoré(s)`);
+      if(invalidCount>0) notes.push(`${invalidCount} invalide(s) ignoré(s)`);
+      if(notes.length) msg += ` (${notes.join(', ')})`;
+      dzStatus(msg, false);
+      toast('Numéros importés — vérifie puis clique "Ajouter à la liste".');
+    } catch(err){
+      console.error(err);
+      dzStatus(`Impossible de lire ${file.name} — vérifie que c'est bien un export du dashboard.`, true);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+dropzone.addEventListener('click', ()=>fileInput.click());
+dropzone.addEventListener('dragover', (e)=>{ e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', ()=> dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', (e)=>{
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', (e)=>{
+  if(e.target.files.length) handleFile(e.target.files[0]);
+  fileInput.value = '';
+});
+
+document.getElementById('addBatchBtn').addEventListener('click', ()=>{
+  const codeEl = document.getElementById('ecoleCode');
+  const numsEl = document.getElementById('numbersInput');
+  const code = codeEl.value.trim().toUpperCase();
+  const raws = parseInput(numsEl.value);
+
+  if(!code){ toast('Indique le code école.'); codeEl.focus(); return; }
+  if(raws.length===0){ toast('Colle au moins un numéro.'); numsEl.focus(); return; }
+
+  const entries = raws.map(raw=>{
+    const cleaned = cleanNumber(raw);
+    return { raw, cleaned, valid: isValid(cleaned) };
+  });
+
+  batches.push({ ecole: code, entries, open:false });
+  codeEl.value = '';
+  numsEl.value = '';
+  dzStatus('');
+  render();
+  toast(`École ${code} ajoutée (${entries.length} numéro(s)).`);
+});
+
+document.getElementById('clearAllBtn').addEventListener('click', ()=>{
+  if(batches.length===0) return;
+  if(confirm('Effacer toutes les écoles ajoutées ?')){
+    batches = [];
+    render();
+  }
+});
+
+document.getElementById('manifest').addEventListener('click', (e)=>{
+  const head = e.target.closest('.batch-head');
+  if(head){
+    const idx = parseInt(head.dataset.idx,10);
+    batches[idx].open = !batches[idx].open;
+    render();
+    return;
+  }
+  const del = e.target.closest('.batch-del');
+  if(del){
+    const idx = parseInt(del.dataset.idx,10);
+    const removed = batches[idx];
+    batches.splice(idx,1);
+    render();
+    toast(`École ${removed.ecole} retirée.`);
+  }
+});
+
+function buildExportRows(){
+  const out = [];
+  batches.forEach(b=>{
+    const validEntries = b.entries.filter(e=>e.valid);
+    const padLen = Math.max(2, String(validEntries.length).length);
+    validEntries.forEach((e,i)=>{
+      const num = String(i+1).padStart(padLen,'0');
+      out.push({
+        id: e.cleaned,
+        name: `${b.ecole}-${num}`,
+        phone: `+225${e.cleaned}`,
+        ecole: b.ecole
+      });
+    });
+  });
+  return out;
+}
+
+function renderPreview(){
+  const rows = buildExportRows();
+  const body = document.getElementById('previewBody');
+  const table = document.getElementById('previewTable');
+  const empty = document.getElementById('previewEmpty');
+
+  if(rows.length===0){
+    table.style.display = 'none';
+    empty.style.display = 'flex';
+    return;
+  }
+  table.style.display = 'table';
+  empty.style.display = 'none';
+
+  body.innerHTML = rows.map((r,i)=>`<tr>
+    <td class="col-num">${i+1}</td>
+    <td>${r.id}</td>
+    <td class="col-name">${r.name}</td>
+    <td>${r.phone}</td>
+    <td>${r.ecole}</td>
+  </tr>`).join('');
+}
+
+function render(){
+  const manifest = document.getElementById('manifest');
+  const empty = document.getElementById('emptyState');
+
+  if(batches.length===0){
+    manifest.innerHTML = '';
+    manifest.appendChild(empty);
+  } else {
+    manifest.innerHTML = batches.map((b, idx)=>{
+      const validCount = b.entries.filter(e=>e.valid).length;
+      const invalidCount = b.entries.length - validCount;
+      const rows = b.entries.map((e,i)=>{
+        const num = String(i+1).padStart(Math.max(2, String(b.entries.length).length),'0');
+        const name = `${b.ecole}-${num}`;
+        return `<div class="chip-row ${e.valid?'':'invalid'}">
+          <span class="name">${e.valid ? name : '⚠ invalide'}</span>
+          <span class="raw">${e.raw}</span>
+        </div>`;
+      }).join('');
+      return `<div class="batch">
+        <div class="batch-head" data-idx="${idx}">
+          <span class="code">${b.ecole}</span>
+          <span class="counts">
+            <span class="pill ok">${validCount} ok</span>
+            ${invalidCount>0 ? `<span class="pill bad">${invalidCount} invalide(s)</span>` : ''}
+            <button class="btn-danger-ghost batch-del" data-idx="${idx}">Retirer</button>
+          </span>
+        </div>
+        <div class="batch-body ${b.open?'open':''}">${rows}</div>
+      </div>`;
+    }).join('');
+  }
+
+  const totalValid = batches.reduce((s,b)=>s+b.entries.filter(e=>e.valid).length,0);
+  const totalInvalid = batches.reduce((s,b)=>s+b.entries.filter(e=>!e.valid).length,0);
+
+  document.getElementById('statEcoles').textContent = batches.length;
+  document.getElementById('statContacts').textContent = totalValid;
+  document.getElementById('statInvalid').textContent = totalInvalid;
+  document.getElementById('actionSummary').innerHTML = `<b>${totalValid}</b> contact(s) valide(s) prêt(s) pour l'export${totalInvalid>0 ? ` · <b style="color:var(--red)">${totalInvalid}</b> à corriger avant export`:''}`;
+  document.getElementById('downloadBtn').disabled = totalValid===0;
+
+  renderPreview();
+}
+
+document.getElementById('downloadBtn').addEventListener('click', ()=>{
+  const exportRows = buildExportRows();
+  const rows = [HEADERS];
+  exportRows.forEach(r=>{
+    // keep id as the full 10-digit string (with leading 0) instead of a number,
+    // otherwise Excel/PerfectCX would drop the leading 0 and truncate to 9 digits.
+    rows.push([r.id, r.name, null, null, r.phone, null, r.ecole, null, null]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Force column A (id) to be stored as text so the leading 0 is never stripped,
+  // regardless of how the spreadsheet engine auto-detects numeric-looking strings.
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for(let r = 1; r <= range.e.r; r++){
+    const addr = XLSX.utils.encode_cell({ r, c: 0 });
+    if(ws[addr]){
+      ws[addr].t = 's';
+      ws[addr].z = '@';
+    }
+  }
+
+  ws['!cols'] = [{wch:12},{wch:12},{wch:10},{wch:10},{wch:16},{wch:10},{wch:26},{wch:10},{wch:10}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'contact-import');
+
+  let filename = document.getElementById('filenameInput').value.trim() || 'IMPORT-CONTACTS-PCX';
+  filename = filename.replace(/\.xlsx$/i,'');
+  XLSX.writeFile(wb, `${filename}.xlsx`);
+  toast('Fichier téléchargé ✓');
+});
+
+render();
+</script>
+</body>
+</html>
